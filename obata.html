@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Otabo legireh onailuj</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+      color: white;
+      text-align: center;
+      padding: 20px;
+      min-height: 100vh;
+    }
+    h1 {
+      color: #ffd700;
+      text-shadow: 0 0 15px gold;
+      font-size: 2.8em;
+    }
+    .categoria {
+      font-size: 28px;
+      color: #ffcc00;
+      margin: 15px 0;
+      font-weight: bold;
+    }
+    .card {
+      background: rgba(255,255,255,0.1);
+      border-radius: 16px;
+      padding: 20px;
+      margin: 15px auto;
+      max-width: 700px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+    }
+    .opcao {
+      display: inline-block;
+      margin: 12px;
+      text-align: center;
+      width: 170px;
+      transition: transform 0.3s;
+    }
+    .opcao:hover { transform: scale(1.08); }
+    .opcao img {
+      width: 150px;
+      height: 150px;
+      object-fit: cover;
+      border-radius: 50%;
+      border: 5px solid #ffd700;
+      box-shadow: 0 0 20px rgba(255, 215, 0, 0.6);
+    }
+    .opcao button {
+      margin-top: 10px;
+      width: 100%;
+      padding: 12px;
+      font-size: 16px;
+      background: #2196F3;
+      color: white;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+    .opcao button:hover { background: #ff9800; }
+    button.admin { background: #f44336; margin: 8px; }
+  </style>
+</head>
+<body>
+  <h1>👑 Otabo legireh onailuj 👑</h1>
+
+  <div class="card">
+    <h2 class="categoria">Categoria da Semana: <span id="categoria">Carregando...</span></h2>
+    <p><strong>Votação aberta:</strong> Sábado e Domingo</p>
+  </div>
+
+  <div id="votacao-area" class="card">
+    <h3>Escolha quem merece a coroa esta semana:</h3>
+    <div id="opcoes"></div>
+    <button onclick="finalizarVotacao()" style="font-size:18px; padding:15px 30px; margin-top:15px;">✅ Confirmar Voto</button>
+  </div>
+
+  <div id="resultado-area" class="card" style="display: none;">
+    <h2 class="vencedor">🏆 Vencedor da Semana: <span id="vencedor-nome"></span></h2>
+    <p id="vencedor-votos" style="font-size:20px;"></p>
+  </div>
+
+  <div class="card">
+    <button onclick="mostrarPlacar()">Ver Placar Atual</button>
+    <button onclick="resetarVotos()" class="admin">🔄 Resetar Votos</button>
+  </div>
+
+  <button onclick="mostrarHistorico()" style="margin-top:20px;">📜 Ver Histórico</button>
+  <div id="historico" class="card" style="display: none; text-align: left;"></div>
+
+  <script>
+    const membros = [
+      { nome: "Murilo", foto: "m4Rvx" },
+      { nome: "Madson", foto: "1s08h" },
+      { nome: "Felipe", foto: "IzimG" },
+      { nome: "Kevin",  foto: "LiBEL" },
+      { nome: "Italo",  foto: "d7tmo" },
+      { nome: "Pedro",  foto: "MWz34" },
+      { nome: "Juliano", foto: null }
+    ];
+
+    const categoriasCiclo = [
+      "Quem faz a gente rir",
+      "Quem é mais leproso",
+      "Quem é mais paluncio",
+      "Melhor do Mês"
+    ];
+
+    function getCategoriaAtual() {
+      const agora = new Date();
+      const dia = agora.getDate();
+      const semanaDoMes = Math.ceil(dia / 7); // 1, 2, 3 ou 4
+      return categoriasCiclo[(semanaDoMes - 1) % 4];
+    }
+
+    function getDados() { 
+      const dados = localStorage.getItem("quemEMais");
+      return dados ? JSON.parse(dados) : { semanas: [] };
+    }
+
+    function salvarDados(dados) {
+      localStorage.setItem("quemEMais", JSON.stringify(dados));
+    }
+
+    function getSemanaAtual() {
+      const agora = new Date();
+      return `${agora.getFullYear()}-${String(agora.getMonth()+1).padStart(2,'0')}-${String(agora.getDate()).padStart(2,'0')}`;
+    }
+
+    function podeVotar() {
+      const dia = new Date().getDay();
+      return dia === 6 || dia === 0;
+    }
+
+    let votoSelecionado = null;
+
+    function criarBotoesVotacao() {
+      const container = document.getElementById("opcoes");
+      container.innerHTML = "";
+
+      membros.forEach(pessoa => {
+        const div = document.createElement("div");
+        div.className = "opcao";
+
+        const fotoSrc = pessoa.foto 
+          ? `https://files.grok.x.ai/grok/attachments/${pessoa.foto}` 
+          : `https://via.placeholder.com/150/4a4a8f/ffffff?text=${pessoa.nome[0]}`;
+
+        div.innerHTML = `
+          <img src="${fotoSrc}" alt="${pessoa.nome}" 
+               onerror="this.src='https://via.placeholder.com/150/4a4a8f/ffffff?text=${pessoa.nome[0]}'">
+          <button>${pessoa.nome}</button>
+        `;
+        div.querySelector("button").onclick = () => selecionarVoto(pessoa.nome, div);
+        container.appendChild(div);
+      });
+    }
+
+    function selecionarVoto(nome, elemento) {
+      votoSelecionado = nome;
+      document.querySelectorAll(".opcao").forEach(el => {
+        el.style.opacity = el.querySelector("button").textContent === nome ? "1" : "0.65";
+      });
+    }
+
+    function finalizarVotacao() {
+      if (!votoSelecionado) return alert("Escolha uma pessoa!");
+      if (!podeVotar()) return alert("Votação só abre sábado e domingo!");
+
+      const dados = getDados();
+      const semanaAtual = getSemanaAtual();
+      let semana = dados.semanas.find(s => s.data === semanaAtual);
+
+      if (!semana) {
+        semana = { 
+          data: semanaAtual, 
+          categoria: getCategoriaAtual(), 
+          votos: {} 
+        };
+        dados.semanas.push(semana);
+      }
+
+      semana.votos[votoSelecionado] = (semana.votos[votoSelecionado] || 0) + 1;
+      salvarDados(dados);
+
+      alert(`✅ Voto registrado em ${votoSelecionado}!`);
+      mostrarResultadoAtual();
+    }
+
+    function mostrarResultadoAtual() {
+      const dados = getDados();
+      const semana = dados.semanas.find(s => s.data === getSemanaAtual());
+
+      if (semana) {
+        document.getElementById("votacao-area").style.display = "none";
+        document.getElementById("resultado-area").style.display = "block";
+
+        let vencedor = Object.keys(semana.votos).reduce((a, b) => 
+          semana.votos[a] > semana.votos[b] ? a : b
+        );
+
+        document.getElementById("vencedor-nome").textContent = vencedor;
+        document.getElementById("vencedor-votos").textContent = `Com ${semana.votos[vencedor]} voto(s)`;
+      }
+    }
+
+    function mostrarPlacar() {
+      const dados = getDados();
+      const semana = dados.semanas.find(s => s.data === getSemanaAtual());
+      if (!semana) return alert("Ainda não tem votos esta semana.");
+
+      let texto = "Placar Atual:\n\n";
+      membros.forEach(m => {
+        const votos = semana.votos[m.nome] || 0;
+        texto += `${m.nome}: ${votos} votos\n`;
+      });
+      alert(texto);
+    }
+
+    function resetarVotos() {
+      if (!confirm("Resetar votos desta semana?")) return;
+      const dados = getDados();
+      const semanaAtual = getSemanaAtual();
+      dados.semanas = dados.semanas.filter(s => s.data !== semanaAtual);
+      salvarDados(dados);
+      alert("Votos resetados!");
+      location.reload();
+    }
+
+    function mostrarHistorico() {
+      const div = document.getElementById("historico");
+      const dados = getDados();
+      let html = "<h2>📜 Histórico</h2>";
+
+      dados.semanas.slice().reverse().forEach(s => {
+        let vencedor = Object.keys(s.votos).reduce((a, b) => s.votos[a] > s.votos[b] ? a : b);
+        html += `<p><strong>${s.data}</strong> - ${s.categoria}<br>🏆 ${vencedor} (${s.votos[vencedor]} votos)</p><hr>`;
+      });
+
+      div.innerHTML = html;
+      div.style.display = "block";
+    }
+
+    // Inicialização
+    document.getElementById("categoria").textContent = getCategoriaAtual();
+
+    if (podeVotar()) {
+      criarBotoesVotacao();
+    } else {
+      document.getElementById("votacao-area").innerHTML = "<h3>🔒 Votação encerrada esta semana.<br>Volte no sábado ou domingo!</h3>";
+      mostrarResultadoAtual();
+    }
+  </script>
+</body>
+</html>
